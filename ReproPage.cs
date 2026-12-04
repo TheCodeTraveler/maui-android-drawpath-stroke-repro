@@ -1,21 +1,16 @@
-using Android.Util;
-using Microsoft.Maui.Graphics.Platform;
-using Build = Android.OS.Build;
-
 namespace DrawPathRepro;
 
 public class ReproPage : ContentPage
 {
-	const string logTag = "DrawPathRepro";
 	const int width = 200;
 	const int height = 100;
-	const int pathY = 30;
-	const int lineY = 70;
+	const int strokeY = 30;
+	const int fillTop = 50;
 	const int sampleX = 100;
+	const int fillSampleY = 95;
 	const int strokeSize = 10;
 
-	static readonly RectF bounds = new(0, 0, width, height);
-	static readonly Color strokeColor = Colors.Red;
+	static readonly RectF gradientBounds = new(0, 0, width, height);
 
 	public ReproPage()
 	{
@@ -28,7 +23,8 @@ public class ReproPage : ContentPage
 		try
 		{
 			await Task.Delay(1000);
-			Report("sdk", (int)Build.VERSION.SdkInt);
+			Surface.Report("platform", Surface.PlatformName);
+			Surface.ReportPlatformDetails();
 
 			RunCase("bug.drawpath", fillFirst: true, Stroke.Path, Protection.None);
 			RunCase("control.drawline", fillFirst: true, Stroke.Line, Protection.None);
@@ -36,16 +32,16 @@ public class ReproPage : ContentPage
 			RunCase("fix.save-restore", fillFirst: true, Stroke.Path, Protection.SaveRestoreAroundFill);
 			RunCase("fix.reset-fill-paint", fillFirst: true, Stroke.Path, Protection.SolidFillPaintAfterFill);
 
-			Report("completed", true);
+			Surface.Report("completed", true);
 		}
 		catch (Exception exception)
 		{
-			Report("completed", false);
-			Report("exception", exception.GetType().Name + ": " + exception.Message.ReplaceLineEndings(" "));
+			Surface.Report("completed", false);
+			Surface.Report("exception", exception.GetType().Name + ": " + exception.Message.ReplaceLineEndings(" "));
 		}
 		finally
 		{
-			Log.Info(logTag, "DONE");
+			Surface.Write("DONE");
 		}
 	}
 
@@ -53,11 +49,11 @@ public class ReproPage : ContentPage
 
 	enum Protection { None, SaveRestoreAroundFill, SolidFillPaintAfterFill }
 
-	void RunCase(string name, bool fillFirst, Stroke stroke, Protection protection)
+	// The gradient fills only the bottom half, so the stroke row stays transparent until the stroke itself paints it.
+	static void RunCase(string name, bool fillFirst, Stroke stroke, Protection protection)
 	{
-		using var context = new PlatformBitmapExportContext(width, height);
-		var canvas = context.Canvas;
-		var bitmap = context.Bitmap;
+		using var surface = new Surface(width, height);
+		var canvas = surface.Canvas;
 
 		if (fillFirst)
 		{
@@ -65,44 +61,43 @@ public class ReproPage : ContentPage
 				canvas.SaveState();
 
 			var gradient = new LinearGradientPaint(new[] { new PaintGradientStop(0, Colors.White), new PaintGradientStop(1, Colors.Yellow) }, new Point(0, 0), new Point(1, 0));
-			canvas.SetFillPaint(gradient, bounds);
-			canvas.FillRectangle(0, 0, width, height);
+			canvas.SetFillPaint(gradient, gradientBounds);
+			canvas.FillRectangle(0, fillTop, width, height - fillTop);
 
 			if (protection is Protection.SaveRestoreAroundFill)
 				canvas.RestoreState();
 			else if (protection is Protection.SolidFillPaintAfterFill)
-				canvas.SetFillPaint(Colors.White.AsPaint(), bounds);
+				canvas.SetFillPaint(Colors.White.AsPaint(), gradientBounds);
 		}
 
-		canvas.StrokeColor = strokeColor;
+		var pixelBeforeStroke = surface.GetPixel(sampleX, strokeY);
+
+		canvas.StrokeColor = Colors.Red;
 		canvas.StrokeSize = strokeSize;
 
-		var strokeRow = stroke is Stroke.Path ? pathY : lineY;
 		if (stroke is Stroke.Path)
 		{
 			var path = new PathF();
-			path.MoveTo(0, pathY);
-			path.LineTo(width, pathY);
+			path.MoveTo(0, strokeY);
+			path.LineTo(width, strokeY);
 			canvas.DrawPath(path);
 		}
 		else
 		{
-			canvas.DrawLine(0, lineY, width, lineY);
+			canvas.DrawLine(0, strokeY, width, strokeY);
 		}
 
-		var strokePixel = bitmap.GetPixel(sampleX, strokeRow);
-		var untouchedRow = fillFirst ? (height - 5) : strokeRow;
-		var referencePixel = bitmap.GetPixel(sampleX, untouchedRow);
-		var isRed = IsNearStrokeColor(strokePixel);
-		var matchesFill = fillFirst && AreNear(strokePixel, referencePixel);
+		var pixelAfterStroke = surface.GetPixel(sampleX, strokeY);
+		var fillPixel = surface.GetPixel(sampleX, fillSampleY);
 
-		Report($"{name}.strokePixel", ToHex(strokePixel));
-		Report($"{name}.fillPixelAtSameX", fillFirst ? ToHex(referencePixel) : "n/a");
-		Report($"{name}.isStrokeColor", isRed);
-		Report($"{name}.matchesFillGradient", matchesFill);
+		Surface.Report($"{name}.pixelBeforeStroke", ToHex(pixelBeforeStroke));
+		Surface.Report($"{name}.pixelAfterStroke", ToHex(pixelAfterStroke));
+		Surface.Report($"{name}.fillPixel", fillFirst ? ToHex(fillPixel) : "n/a");
+		Surface.Report($"{name}.isBeforeTransparent", pixelBeforeStroke == 0);
+		Surface.Report($"{name}.isAfterOpaque", ((uint)pixelAfterStroke >> 24) >= 0xF0);
+		Surface.Report($"{name}.isStrokeColor", AreNear(pixelAfterStroke, unchecked((int)0xFFFF0000)));
+		Surface.Report($"{name}.matchesFillGradient", fillFirst && AreNear(pixelAfterStroke, fillPixel));
 	}
-
-	static bool IsNearStrokeColor(int argb) => AreNear(argb, unchecked((int)0xFFFF0000));
 
 	static bool AreNear(int first, int second)
 	{
@@ -117,6 +112,4 @@ public class ReproPage : ContentPage
 	}
 
 	static string ToHex(int argb) => $"#{(uint)argb:X8}";
-
-	static void Report(string key, object value) => Log.Info(logTag, $"RESULT {key}={value}");
 }
