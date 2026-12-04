@@ -19,7 +19,7 @@ The app draws offscreen on a `PlatformBitmapExportContext(200, 100)`, reads pixe
 
 Each case uses a fresh 200x100 canvas. The gradient is white to yellow, bounded by `(0, 0, 200, 100)`, and `FillRectangle(0, 50, 200, 50)` fills only the bottom half. Then `StrokeColor = Red`, `StrokeSize = 10`, and one stroke at `y = 30` (`DrawPath` or `DrawLine`) over pixels the fill never touched. The app logs the pixel at `(100, 30)` before the stroke (expected `#00000000`) and after it, and the fill pixel at `(100, 95)`.
 
-| Platform | `DrawPath` after the gradient fill | Expected |
+| Platform: `DrawPath` after the gradient fill | Observed | Expected |
 | --- | --- | --- |
 | Android | opaque, equals the fill pixel at `(100, 95)`, not red | red |
 | iOS | red (the gradient is used once) | red |
