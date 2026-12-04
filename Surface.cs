@@ -1,7 +1,6 @@
 using Microsoft.Maui.Graphics.Platform;
 #if ANDROID
 using Android.Util;
-#elif IOS
 #endif
 
 namespace DrawPathRepro;

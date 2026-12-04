@@ -15,14 +15,13 @@ public class ReproPage : ContentPage
 	public ReproPage()
 	{
 		Content = new Label { Text = "DrawPathRepro" };
-		Loaded += async (_, _) => await RunAsync();
+		Loaded += (_, _) => RunCases();
 	}
 
-	async Task RunAsync()
+	void RunCases()
 	{
 		try
 		{
-			await Task.Delay(1000);
 			Surface.Report("platform", Surface.PlatformName);
 			Surface.ReportPlatformDetails();
 
@@ -95,7 +94,7 @@ public class ReproPage : ContentPage
 		Surface.Report($"{name}.fillPixel", fillFirst ? ToHex(fillPixel) : "n/a");
 		Surface.Report($"{name}.isBeforeTransparent", pixelBeforeStroke == 0);
 		Surface.Report($"{name}.isAfterOpaque", ((uint)pixelAfterStroke >> 24) >= 0xF0);
-		Surface.Report($"{name}.isStrokeColor", AreNear(pixelAfterStroke, unchecked((int)0xFFFF0000)));
+		Surface.Report($"{name}.isStrokeColor", AreNear(pixelAfterStroke, Colors.Red.ToInt()));
 		Surface.Report($"{name}.matchesFillGradient", fillFirst && AreNear(pixelAfterStroke, fillPixel));
 	}
 

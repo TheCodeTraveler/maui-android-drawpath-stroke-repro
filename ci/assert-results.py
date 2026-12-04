@@ -1,4 +1,4 @@
-"""Asserts one API level's results: bug rows must show the bug, control and fix rows must be clean. Writes results.json and summary.md."""
+"""Asserts one platform run's results: bug rows must show the bug, control and fix rows must be clean. Writes results.json and summary.md."""
 import argparse
 import json
 import re

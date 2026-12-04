@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs the app on the booted emulator and collects logs. Exits non-zero when the app never reported DONE.
+# Exits non-zero without DONE, so an app crash fails the job.
 set -u -o pipefail
 
 api="${1:?usage: run-app.sh <api-level>}"

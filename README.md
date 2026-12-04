@@ -1,6 +1,6 @@
 # [Android] Graphics `DrawPath` strokes with an earlier gradient fill instead of `StrokeColor`
 
-On Android, `ICanvas.DrawPath` ignores `StrokeColor` and strokes with the gradient from an earlier `SetFillPaint` until the next `SetFillPaint`, `RestoreState` or `ResetState`. `DrawLine` on the same canvas, and `DrawPath` on iOS, Windows and Skia, still use `StrokeColor`. Typical victim: a `GraphicsView` drawable that fills a gradient area and then strokes a line with `DrawPath`.
+On Android, after a gradient fill (`SetFillPaint` with a gradient, then `FillRectangle` or another fill), `ICanvas.DrawPath` ignores `StrokeColor` and keeps stroking with that gradient until the next `SetFillPaint`, `RestoreState` or `ResetState`. iOS uses the gradient for one fill or stroke only, so `DrawPath` after the fill strokes with `StrokeColor`. `DrawLine` on the same Android canvas, and `DrawPath` on Windows and Skia, always use `StrokeColor`. Typical victim: a `GraphicsView` drawable that fills a gradient area and then strokes a line with `DrawPath`.
 
 Regression in Microsoft.Maui.Graphics 10.0.70 (dotnet/maui#22208). Present in 11.0.10 and on `main`: dotnet/maui#40902 (2026-11-30) moved the code, and the defect remains.
 
@@ -60,7 +60,7 @@ Upstream issue: (to be filed)
 - 11.0.10: [`PlatformDrawPath`, lines 547-563](https://github.com/dotnet/maui/blob/5e4acac29f253a7e969c2bf0f6479eb110783be2/src/Graphics/src/Graphics/Platforms/Android/PlatformCanvas.cs#L547-L563).
 - `main` at [d79798c](https://github.com/dotnet/maui/blob/d79798c9b186813e3fa2bd14796b929c2a327301/src/Graphics/src/Graphics/Platforms/Android/PlatformCanvas.cs#L573-L592): the same branch now lives in `DrawPlatformPath` (lines 578-592), reached from `PlatformDrawPath` (573-576).
 
-Both strokes with `GetFillPath` plus `FillPaintWithAlpha` for as long as `_shader != null`:
+Both stroke with `GetFillPath` plus `FillPaintWithAlpha` for as long as `_shader != null`:
 
 - `_shader` is cleared only by `SetFillPaint`, `ResetState` and `RestoreState` (11.0.10 lines [207-216](https://github.com/dotnet/maui/blob/5e4acac29f253a7e969c2bf0f6479eb110783be2/src/Graphics/src/Graphics/Platforms/Android/PlatformCanvas.cs#L207-L216), [669-674](https://github.com/dotnet/maui/blob/5e4acac29f253a7e969c2bf0f6479eb110783be2/src/Graphics/src/Graphics/Platforms/Android/PlatformCanvas.cs#L669-L674), [679-682](https://github.com/dotnet/maui/blob/5e4acac29f253a7e969c2bf0f6479eb110783be2/src/Graphics/src/Graphics/Platforms/Android/PlatformCanvas.cs#L679-L682); on `main` lines 238-242, 754-755 and 760-761). Fill operations such as `FillRectangle` never clear it, and neither does `SaveState`, so the gradient stays "current".
 - iOS ([`MaciOS/PlatformCanvas.cs`](https://github.com/dotnet/maui/blob/5e4acac29f253a7e969c2bf0f6479eb110783be2/src/Graphics/src/Graphics/Platforms/MaciOS/PlatformCanvas.cs#L583-L616)) `DrawGradient` disposes and clears `_gradient` (and `_paint`) after every gradient fill, so the gradient is used once; `PlatformDrawPath` ([893-910](https://github.com/dotnet/maui/blob/5e4acac29f253a7e969c2bf0f6479eb110783be2/src/Graphics/src/Graphics/Platforms/MaciOS/PlatformCanvas.cs#L893-L910)) checks `_gradient`. The iOS job in this repo runs that case on a simulator and the stroke is red. Windows and Skia always stroke with the stroke paint.

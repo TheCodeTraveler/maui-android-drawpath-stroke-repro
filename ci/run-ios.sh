@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the built app on a freshly created simulator, runs it and collects its console output.
+# Installs on a fresh simulator so no earlier state affects the run.
 set -u -o pipefail
 
 package="com.example.drawpathrepro"
