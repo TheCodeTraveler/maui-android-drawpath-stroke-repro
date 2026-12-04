@@ -49,7 +49,7 @@ One app. Android runs on one emulator per API level (36, 28); iOS runs on a simu
 
 Every case also requires the stroke row to be transparent before the stroke and opaque after it, so a `DrawPath` that draws nothing cannot pass the bug row. The workflow is green only when Android shows the bug, every Android control and fix row is clean on both API levels, and every iOS row is red-stroked. The iOS job shows on a simulator that iOS strokes with `StrokeColor` in the same case.
 
-CI: (run link added after the first run)
+CI: [run 47291439917](https://github.com/TheCodeTraveler/maui-android-drawpath-stroke-repro/actions/runs/47291439917)
 
 Upstream issue: (to be filed)
 
