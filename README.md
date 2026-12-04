@@ -51,7 +51,7 @@ Every case also requires the stroke row to be transparent before the stroke and 
 
 CI: [run 47291439917](https://github.com/TheCodeTraveler/maui-android-drawpath-stroke-repro/actions/runs/47291439917)
 
-Upstream issue: (to be filed)
+Upstream issue: [dotnet/maui#41295](https://github.com/dotnet/maui/issues/41295)
 
 ## Root cause
 
