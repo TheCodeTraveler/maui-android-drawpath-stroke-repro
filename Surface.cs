@@ -2,7 +2,6 @@ using Microsoft.Maui.Graphics.Platform;
 #if ANDROID
 using Android.Util;
 #elif IOS
-using CoreGraphics;
 #endif
 
 namespace DrawPathRepro;
@@ -54,7 +53,7 @@ sealed class Surface : IDisposable
 		using var image = context.CGImage;
 		using var data = image.DataProvider?.CopyData() ?? throw new InvalidOperationException("The bitmap has no pixel data.");
 		var offset = (int)image.BytesPerRow * y + 4 * x;
-		var bytes = data.AsSpan();
+		var bytes = data.ToArray();
 		return (bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3];
 	}
 #endif

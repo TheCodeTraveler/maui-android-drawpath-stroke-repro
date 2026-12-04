@@ -9,9 +9,10 @@ Regression in Microsoft.Maui.Graphics 10.0.70 (dotnet/maui#22208). Present in 11
 Android needs an x86_64 google_apis emulator (API 36 and 28 tested in CI), booted and visible to `adb`. iOS runs on a simulator in CI (`ci/run-ios.sh`).
 
 ```bash
-dotnet build DrawPathRepro.csproj -c Release -p:TargetFrameworks=net11.0-android
-bash ci/run-app.sh 36 && python3 ci/assert-results.py --platform android --api 36 --dir artifacts/api-36
+dotnet workload install maui-android && dotnet build DrawPathRepro.csproj -c Release -p:TargetFrameworks=net11.0-android && bash ci/run-app.sh 36 && python3 ci/assert-results.py --platform android --api 36 --dir artifacts/api-36
 ```
+
+The emulator must be an API 36 x86_64 image: the csproj pins `android-x64` and the assert checks the API level.
 
 The app draws offscreen on a `PlatformBitmapExportContext(200, 100)`, reads pixels back and logs `RESULT key=value` lines and a `DONE` marker.
 
@@ -30,9 +31,10 @@ Each case uses a fresh 200x100 canvas. The gradient is white to yellow, bounded 
 
 - .NET SDK 11.0.100 or a later patch (`global.json`), `net11.0-android`, Release, `SupportedOSPlatformVersion` 24
 - Microsoft.Maui.Controls 11.0.10 (asserted by `assert-results.py`)
+- iOS: `net11.0-ios`, `SupportedOSPlatformVersion` 15.0, Xcode 27.2; the simulator runtime is the newest available one and is recorded in `artifacts/ios/versions.txt`
 - Each run records `dotnet --version`, `dotnet workload list`, the resolved Controls version and the emulator fingerprint in `artifacts/api-N/versions.txt`, shown in the job summary
 
-## Legs
+## What CI runs
 
 One app. Android runs on one emulator per API level (36, 28); iOS runs on a simulator and is the control platform. `ci/assert-results.py` checks the logged rows and writes `results.json` and a job-summary table (expected vs observed). A job fails if the app did not reach `DONE`, the platform, API level or Controls version differs, or any row is missing.
 
@@ -45,7 +47,7 @@ One app. Android runs on one emulator per API level (36, 28); iOS runs on a simu
 | fix | `SaveState` / `RestoreState` around the fill, then `DrawPath` | red |
 | fix | `SetFillPaint(solid)` after the fill, then `DrawPath` | red |
 
-Every case also requires the stroke row to be transparent before the stroke and opaque after it, so a `DrawPath` that draws nothing cannot pass the bug row. The workflow is green only when Android shows the bug, every Android control and fix row is clean on both API levels, and every iOS row is red-stroked. The iOS job shows on a device that iOS strokes with `StrokeColor` in the same case.
+Every case also requires the stroke row to be transparent before the stroke and opaque after it, so a `DrawPath` that draws nothing cannot pass the bug row. The workflow is green only when Android shows the bug, every Android control and fix row is clean on both API levels, and every iOS row is red-stroked. The iOS job shows on a simulator that iOS strokes with `StrokeColor` in the same case.
 
 CI: (run link added after the first run)
 
@@ -61,7 +63,7 @@ Upstream issue: (to be filed)
 Both strokes with `GetFillPath` plus `FillPaintWithAlpha` for as long as `_shader != null`:
 
 - `_shader` is cleared only by `SetFillPaint`, `ResetState` and `RestoreState` (11.0.10 lines [207-216](https://github.com/dotnet/maui/blob/5e4acac29f253a7e969c2bf0f6479eb110783be2/src/Graphics/src/Graphics/Platforms/Android/PlatformCanvas.cs#L207-L216), [669-674](https://github.com/dotnet/maui/blob/5e4acac29f253a7e969c2bf0f6479eb110783be2/src/Graphics/src/Graphics/Platforms/Android/PlatformCanvas.cs#L669-L674), [679-682](https://github.com/dotnet/maui/blob/5e4acac29f253a7e969c2bf0f6479eb110783be2/src/Graphics/src/Graphics/Platforms/Android/PlatformCanvas.cs#L679-L682); on `main` lines 238-242, 754-755 and 760-761). Fill operations such as `FillRectangle` never clear it, and neither does `SaveState`, so the gradient stays "current".
-- iOS ([`MaciOS/PlatformCanvas.cs`](https://github.com/dotnet/maui/blob/5e4acac29f253a7e969c2bf0f6479eb110783be2/src/Graphics/src/Graphics/Platforms/MaciOS/PlatformCanvas.cs#L545-L581), `FillWithGradient` then `DrawGradient`) sets `_paint = null` after every gradient fill, so the gradient is used once. The iOS job in this repo runs that case on a simulator and the stroke is red. Windows and Skia always stroke with the stroke paint.
+- iOS ([`MaciOS/PlatformCanvas.cs`](https://github.com/dotnet/maui/blob/5e4acac29f253a7e969c2bf0f6479eb110783be2/src/Graphics/src/Graphics/Platforms/MaciOS/PlatformCanvas.cs#L583-L616)) `DrawGradient` disposes and clears `_gradient` (and `_paint`) after every gradient fill, so the gradient is used once; `PlatformDrawPath` ([893-910](https://github.com/dotnet/maui/blob/5e4acac29f253a7e969c2bf0f6479eb110783be2/src/Graphics/src/Graphics/Platforms/MaciOS/PlatformCanvas.cs#L893-L910)) checks `_gradient`. The iOS job in this repo runs that case on a simulator and the stroke is red. Windows and Skia always stroke with the stroke paint.
 - MAUI's own `ShapeDrawable` wraps its fill and stroke in `SaveState`/`RestoreState`, so MAUI's tests don't hit it. Only user `IDrawable`s do.
 
 ## Recommended fix
